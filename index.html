@@ -503,7 +503,7 @@ function draw(t){
   pg.addColorStop(0,'#d7e8f4');pg.addColorStop(.3,colors[level]);pg.addColorStop(1,'#071020');
   g.fillStyle=pg;g.beginPath();g.arc(x,y,r,0,7);g.fill();
   g.save();g.clip();
-  if(level===0||level===1||level===2||level===4){
+  if(level===1||level===2||level===4){
     for(let i=0;i<12;i++){
       g.fillStyle=level===0?'#4b9b6688':level===1?'#535d7088':level===2?'#873b2888':'#b7794a88';
       g.beginPath();g.ellipse(x+Math.sin(i*4)*r*.75,y+Math.cos(i*3)*r*.8,r*(level===4?1:.17),r*.09,i*.3,0,7);g.fill();
@@ -624,7 +624,7 @@ function draw(t){
       let sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#061a35');sky.addColorStop(1,'#79bfc7');g.fillStyle=sky;g.fillRect(0,0,W,H);
       g.fillStyle='#278b8d';g.beginPath();g.arc(W/2,H*.85,Math.min(W,H)*.48,0,7);g.fill();
       g.fillStyle='#68b66b';
-      for(let i=0;i<6;i++){g.beginPath();g.ellipse(W/2+Math.sin(i*2)*W*.17,H*.72+Math.cos(i*3)*H*.07,W*.07,H*.035,i,0,7);g.fill()}
+      
     }
     g.save();
     g.translate(W/2,state==='arrival'?H*.2+arrival*H*.105:H*.7-(3-transition)*H*.13);

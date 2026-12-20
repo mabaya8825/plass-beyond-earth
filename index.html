@@ -27,6 +27,9 @@ p{line-height:1.6;color:#b4cbdc}
 #health i{display:block;height:100%;background:#5ef0bb;transition:width .1s}
 #bossbar{position:absolute;top:76px;left:20%;width:60%;height:7px;background:#34243b;border-radius:4px;overflow:hidden;display:none;border:1px solid #ff658c44}
 #bossfill{height:100%;background:linear-gradient(90deg,#ff356c,#ffb14e);transition:width .08s}
+#victoryBanner{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);width:min(88%,440px);padding:18px 20px;text-align:center;background:#071525ed;border:1px solid #e5c16b;border-radius:18px;box-shadow:0 0 32px #ffd27a44;pointer-events:none}
+#victoryTitle{display:block;color:#ffd27a;font-size:clamp(22px,5vw,38px);letter-spacing:1px}
+#victoryDetail{display:block;color:#e5f6ff;margin-top:8px;line-height:1.4}
 .hidden{display:none!important}
 </style>
 </head>
@@ -44,6 +47,7 @@ p{line-height:1.6;color:#b4cbdc}
   <button id="missile"><span class="cd-bar" id="missile-cd"></span><span class="cd-label" id="missile-txt">MISSILE</span></button>
   <button id="emp"><span class="cd-bar" id="emp-cd"></span><span class="cd-label" id="emp-txt">EMP READY</span></button>
 </div>
+<div id="victoryBanner" class="hidden" role="status" aria-live="polite"><strong id="victoryTitle"></strong><span id="victoryDetail"></span></div>
 <div id="panel"></div>
 <script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),P=$('panel');
@@ -68,7 +72,7 @@ let combo=1,comboTimer=0,rings=[],inv=0,missile=0,missileMax=8,
     cargo=[],collected=0,kills=0,elapsed=0,damage=0,upgrades=0,storm=0,stormWarnTick=0,
     missiles=[],difficulty=1,arrival=0,transition=0,trail=[],
     best=+(localStorage.getItem('be-best')||0),
-    currentButtons=[];
+    currentButtons=[],bossNotice=0;
 
 $('auto').textContent='AUTO: '+(auto?'ON':'OFF');
 $('sound').textContent='SOUND: '+(sound?'ON':'OFF');
@@ -128,7 +132,7 @@ function panel(title,desc,buttons){
   }
 }
 function menu(){
-  state='menu';$('pause').textContent='Ⅱ Pause';$('bossbar').style.display='none';
+  clearBossNotice();state='menu';$('pause').textContent='Ⅱ Pause';$('bossbar').style.display='none';
   panel('BEYOND EARTH','2186. Earth is failing. Willow carries humanity’s seeds, genetic archives and the hope of a new civilization. Drag or use WASD to steer; weapons fire automatically. Space: EMP, M: Missile, P: Pause.',[
     ['Begin journey',()=>panel('SELECT DIFFICULTY','Choose your expedition challenge.',[
       ['Casual',()=>{difficulty=.65;start('campaign')}],
@@ -156,7 +160,7 @@ function briefing(){
   ]);
 }
 function start(m,chapter=0){
-  mode=m;
+  clearBossNotice();mode=m;
   ship={x:W/2,y:H*.65,hp:100,maxHp:100,speed:270,power:1,rate:.24,a:-Math.PI/2};
   foes=[];shots=[];bolts=[];bits=[];popups=[];missiles=[];trail=[];rings=[];
   arrival=0;score=0;wave=chapter*3+1;level=chapter;
@@ -170,7 +174,7 @@ function start(m,chapter=0){
   else begin();
 }
 function begin(){
-  state='play';$('pause').textContent='Ⅱ Pause';P.classList.add('hidden');
+  clearBossNotice();state='play';$('pause').textContent='Ⅱ Pause';P.classList.add('hidden');
   quota=7+wave*3;spawn=.4;time=0;target=null;bolts=[];shots=[];missiles=[];popups=[];
   collected=0;storm=0;stormWarnTick=0;
   cargo=mode==='campaign'&&[1,2,5].includes(level)&&wave%3===1
@@ -196,7 +200,7 @@ function enemy(){
     boss,kind,chapter:level,flash:0,t:1+Math.random()*2,rot:Math.random()*6.28
   });
 }
-function end(win){if(win&&sound){try{ac||=new AudioContext();for(let [i,f] of [261.63,329.63,392,523.25,659.25,783.99,523.25].entries()){let o=ac.createOscillator(),v=ac.createGain(),s=ac.currentTime+i*.24;o.type='sine';o.frequency.value=f;v.gain.setValueAtTime(.055,s);v.gain.exponentialRampToValueAtTime(.001,s+.65);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+.65)}}catch{}}
+function end(win){clearBossNotice();if(win&&sound){try{ac||=new AudioContext();for(let [i,f] of [261.63,329.63,392,523.25,659.25,783.99,523.25].entries()){let o=ac.createOscillator(),v=ac.createGain(),s=ac.currentTime+i*.24;o.type='sine';o.frequency.value=f;v.gain.setValueAtTime(.055,s);v.gain.exponentialRampToValueAtTime(.001,s+.65);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+.65)}}catch{}}
   if(win)localStorage.setItem('be-complete','1');
   state='end';$('bossbar').style.display='none';
   best=Math.max(best,score);localStorage.setItem('be-best',best);
@@ -210,6 +214,24 @@ function end(win){if(win&&sound){try{ac||=new AudioContext();for(let [i,f] of [2
       ['Main menu',menu]
     ]
   );
+}
+function clearBossNotice(){
+  bossNotice=0;$('victoryBanner').classList.add('hidden');
+}
+function bossMessage(title,detail,seconds){
+  bossNotice=seconds;$('victoryTitle').textContent=title;
+  $('victoryDetail').textContent=detail;$('victoryBanner').classList.remove('hidden');
+}
+function finishWave(){
+  clearBossNotice();
+  if(mode==='campaign'&&wave===21){
+    unlocked=6;localStorage.setItem('be-unlocked',6);
+    state='arrival';arrival=0;P.classList.add('hidden');
+  }else if(auto){
+    ship.hp=Math.min(ship.maxHp,ship.hp+25);
+    if(wave%3===0)ship.speed+=15;
+    ship.power++;next();
+  }else upgrade();
 }
 function upgrade(){
   state='upgrade';
@@ -441,21 +463,23 @@ function update(dt){
     popup(e.x,e.y,'+'+pts+(combo>1?' ×'+combo:''),e.boss?'#ffd27a':'#7afaff');
     combo=Math.min(8,combo+1);comboTimer=3.2;
     burst(e.x,e.y,e.boss?'#ffd27a':'#ff537d',e.boss?55:16);
-    if(e.boss)noise(.32,.07);else noise(.1,.03);
+    if(e.boss){
+      noise(.32,.07);
+      bossMessage('BOSS DEFEATED','Guardian destroyed • +'+pts+' points',2.8);
+    }else noise(.1,.03);
     tone(e.boss?90:150,e.boss?.35:.1);
     return false;
   });
 
   if(ship.hp<=0){end(false);return}
   if(!quota&&!foes.length&&!cargo.length){
-    if(mode==='campaign'&&wave===21){
-      unlocked=6;localStorage.setItem('be-unlocked',6);
-      state='arrival';arrival=0;P.classList.add('hidden');return;
-    }else if(auto){
-      ship.hp=Math.min(ship.maxHp,ship.hp+25);
-      if(wave%3===0)ship.speed+=15;
-      ship.power++;next();
-    }else upgrade();
+    if(wave%3===0){
+      // Give the player a readable victory beat before flight or upgrades.
+      state='victory';bolts=[];shots=[];missiles=[];target=null;
+      bossMessage('BOSS DEFEATED',mode==='campaign'?
+        (wave===21?'Final fleet destroyed • Preparing for landing':sectors[level]+' secured • Chapter complete'):
+        'Wave '+wave+' cleared',3.2);
+    }else finishWave();
   }
 
   let boss=foes.find(e=>e.boss);
@@ -480,8 +504,13 @@ function update(dt){
 
 function draw(t){
   let dt=Math.min(.035,(t-last)/1000||.016);last=t;
-  if(state==='play')update(dt);
-  else if(state==='launch'||state==='travel'){
+  if(state==='play'){
+    if(bossNotice>0){bossNotice-=dt;if(bossNotice<=0)clearBossNotice()}
+    update(dt);
+  }else if(state==='victory'){
+    bossNotice-=dt;
+    if(bossNotice<=0)finishWave();
+  }else if(state==='launch'||state==='travel'){
     transition-=dt;
     if(transition<=0){if(auto)begin();else briefing()}
   }else if(state==='arrival'){
@@ -502,14 +531,7 @@ function draw(t){
   let pg=g.createRadialGradient(x-r*.4,y-r*.5,0,x,y,r);
   pg.addColorStop(0,'#d7e8f4');pg.addColorStop(.3,colors[level]);pg.addColorStop(1,'#071020');
   g.fillStyle=pg;g.beginPath();g.arc(x,y,r,0,7);g.fill();
-  g.save();g.clip();
-  if(level===1||level===2||level===4){
-    for(let i=0;i<12;i++){
-      g.fillStyle=level===0?'#4b9b6688':level===1?'#535d7088':level===2?'#873b2888':'#b7794a88';
-      g.beginPath();g.ellipse(x+Math.sin(i*4)*r*.75,y+Math.cos(i*3)*r*.8,r*(level===4?1:.17),r*.09,i*.3,0,7);g.fill();
-    }
-  }
-  g.restore();
+  // Smooth planet disks: no leaf-like surface ellipses on any planet.
 
   if(level===5){
     g.strokeStyle='#d6c7a477';g.lineWidth=9;
@@ -623,8 +645,6 @@ function draw(t){
     if(state==='arrival'){
       let sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#061a35');sky.addColorStop(1,'#79bfc7');g.fillStyle=sky;g.fillRect(0,0,W,H);
       g.fillStyle='#278b8d';g.beginPath();g.arc(W/2,H*.85,Math.min(W,H)*.48,0,7);g.fill();
-      g.fillStyle='#68b66b';
-      
     }
     g.save();
     g.translate(W/2,state==='arrival'?H*.2+arrival*H*.105:H*.7-(3-transition)*H*.13);
